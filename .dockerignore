@@ -1,0 +1,13 @@
+# 构建产物与本地数据不进镜像上下文
+bin
+bin/
+*.db
+*.db-wal
+*.db-shm
+data/
+dist/
+node_modules/
+vendor/
+.git/
+*.zip
+*.log
