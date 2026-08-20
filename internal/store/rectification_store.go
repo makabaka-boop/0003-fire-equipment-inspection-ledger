@@ -173,7 +173,7 @@ func (s *RectificationStore) Rectify(id int64, in model.RectifyInput, operator s
 func (s *RectificationStore) Recheck(id int64, in model.RecheckInput, operator string, auditFn func(tx *sql.Tx) error) (*model.Rectification, error) {
 	newStatus := model.RectStatusClosed
 	if in.RecheckConclusion == model.RecheckFail {
-		newStatus = model.RectStatusClosed
+		newStatus = model.RectStatusPending
 	}
 	tx, err := s.db.Begin()
 	if err != nil {
