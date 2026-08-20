@@ -65,6 +65,32 @@ func TestSoftDeleteFacility(t *testing.T) {
 	}
 }
 
+func TestRecheckFailShouldReturnToPending(t *testing.T) {
+	fs, is, rs := newTestSvc(t)
+	f, err := fs.Create(model.FacilityInput{Code: "S-RF", Type: "灭火器", Location: "L", Status: "正常", InstallDate: "2023-01-01", InspectDueDate: "2024-01-01"}, "op")
+	if err != nil {
+		t.Fatalf("facility: %v", err)
+	}
+	abn, err := is.Create(model.InspectionInput{FacilityID: f.ID, Inspector: "i", InspectDate: today(), Conclusion: "异常", Finding: "f"}, "op")
+	if err != nil {
+		t.Fatalf("inspection: %v", err)
+	}
+	rect, err := rs.Create(model.RectificationInput{InspectionID: abn.ID, Issue: "x", Deadline: future(), Assignee: "a"}, "op")
+	if err != nil {
+		t.Fatalf("create rect: %v", err)
+	}
+	if _, err := rs.Rectify(rect.ID, model.RectifyInput{CompleteDate: today()}, "op"); err != nil {
+		t.Fatalf("rectify: %v", err)
+	}
+	got, err := rs.Recheck(rect.ID, model.RecheckInput{RecheckDate: today(), RecheckBy: "b", RecheckConclusion: model.RecheckFail}, "op")
+	if err != nil {
+		t.Fatalf("recheck: %v", err)
+	}
+	if got.Status != model.RectStatusPending {
+		t.Fatalf("复检不合格应回到待整改，期望 %q，实际 %q", model.RectStatusPending, got.Status)
+	}
+}
+
 func TestStatsOverviewCounts(t *testing.T) {
 	conn, err := db.Open(filepath.Join(t.TempDir(), "stats.db"), slog.Default())
 	if err != nil {
