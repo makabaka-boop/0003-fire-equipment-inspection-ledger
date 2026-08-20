@@ -86,6 +86,15 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 );
 `
 	_, err := db.Exec(schema)
+	if err != nil {
+		return err
+	}
+	// Repair rows written by the old recheck bug. Without this backfill those
+	// items would remain terminal and could not re-enter the rectify workflow.
+	_, err = db.Exec(`UPDATE rectifications
+		SET status=?, updated_at=?
+		WHERE status=? AND recheck_conclusion=?`,
+		"待整改", time.Now(), "已闭环", "不合格")
 	return err
 }
 

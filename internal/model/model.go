@@ -27,6 +27,33 @@ const (
 	RecheckFail = "不合格"
 )
 
+// RectificationStatusAfterRecheck returns the state that follows a recheck.
+// A failed recheck deliberately reopens the work item so it can enter the
+// normal pending/ongoing/complete cycle again.
+func RectificationStatusAfterRecheck(conclusion string) (string, error) {
+	switch conclusion {
+	case RecheckPass:
+		return RectStatusClosed, nil
+	case RecheckFail:
+		return RectStatusPending, nil
+	default:
+		return "", ErrValidation
+	}
+}
+
+// IsRectificationWorkStatus reports whether a rectification can still be
+// worked on. Keeping this predicate next to the status constants prevents
+// callers from accidentally treating a failed recheck as terminal.
+func IsRectificationWorkStatus(status string) bool {
+	return status == RectStatusPending || status == RectStatusOngoing
+}
+
+// IsRectificationRecheckStatus reports whether a rectification is awaiting a
+// recheck decision.
+func IsRectificationRecheckStatus(status string) bool {
+	return status == RectStatusRechecking
+}
+
 // 通用校验错误，供服务层映射到统一错误码。
 var (
 	ErrNotFound   = errors.New("资源不存在")

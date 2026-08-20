@@ -78,6 +78,13 @@ func (svc *RectificationService) Rectify(id int64, in model.RectifyInput, operat
 	if err := model.ValidateDate(in.CompleteDate, "整改完成时间"); err != nil {
 		return nil, wrapValidation(err)
 	}
+	cur, err := svc.store.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
+	if !model.IsRectificationWorkStatus(cur.Status) {
+		return nil, model.ErrState
+	}
 	return svc.store.Rectify(id, in, operator, func(tx *sql.Tx) error {
 		return audit.RecordInTx(tx, "rectification", id, "rectify", operator, "整改完成上报",
 			map[string]any{"complete_date": in.CompleteDate, "note": in.CompleteNote, "to": model.RectStatusRechecking})
@@ -89,12 +96,27 @@ func (svc *RectificationService) Recheck(id int64, in model.RecheckInput, operat
 	if err := in.Validate(); err != nil {
 		return nil, wrapValidation(err)
 	}
-	if _, err := svc.recheck.DetermineNextStatus(in.RecheckConclusion); err != nil {
+	nextStatus, err := svc.recheck.DetermineNextStatus(in.RecheckConclusion)
+	if err != nil {
 		return nil, wrapValidation(err)
 	}
+	cur, err := svc.store.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
 	rect, err := svc.store.Recheck(id, in, operator, func(tx *sql.Tx) error {
-		return audit.RecordInTx(tx, "rectification", id, "recheck", operator, "复检",
-			map[string]any{"recheck_date": in.RecheckDate, "recheck_by": in.RecheckBy, "conclusion": in.RecheckConclusion})
+		if !model.IsRectificationRecheckStatus(cur.Status) {
+			return model.ErrState
+		}
+		if err := audit.RecordInTx(tx, "rectification", id, "recheck", operator, "复检",
+			map[string]any{"from": cur.Status, "to": nextStatus, "recheck_date": in.RecheckDate,
+				"recheck_by": in.RecheckBy, "conclusion": in.RecheckConclusion}); err != nil {
+			return err
+		}
+		if svc.recheck.IsFailure(in.RecheckConclusion) {
+			return svc.recheck.RecordFailAuditInTx(tx, id, operator)
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err

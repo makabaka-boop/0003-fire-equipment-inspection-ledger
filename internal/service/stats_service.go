@@ -59,14 +59,16 @@ func (s *StatsService) Overview() (*Overview, error) {
 		WHERE deleted_at IS NULL AND inspect_due_date<?`, today).Scan(&o.DueOverdue); err != nil {
 		return nil, err
 	}
-	// 待整改：状态为待整改或整改中。
+	// 待整改：状态为待整改或整改中。历史上错误闭环的不合格复检也要
+	// 计入待整改，避免旧数据继续把整改负担隐藏在闭环统计中。
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM rectifications
-		WHERE status IN (?,?)`, model.RectStatusPending, model.RectStatusOngoing).Scan(&o.PendingRectify); err != nil {
+		WHERE status IN (?,?) OR (status=? AND recheck_conclusion=?)`,
+		model.RectStatusPending, model.RectStatusOngoing, model.RectStatusClosed, model.RecheckFail).Scan(&o.PendingRectify); err != nil {
 		return nil, err
 	}
-	// 已闭环。
+	// 已闭环：不合格复检即使是历史脏数据，也不能算作真正闭环。
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM rectifications
-		WHERE status=?`, model.RectStatusClosed).Scan(&o.Closed); err != nil {
+		WHERE status=? AND recheck_conclusion<>?`, model.RectStatusClosed, model.RecheckFail).Scan(&o.Closed); err != nil {
 		return nil, err
 	}
 

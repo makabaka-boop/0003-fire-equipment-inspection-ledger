@@ -171,9 +171,9 @@ func (s *RectificationStore) Rectify(id int64, in model.RectifyInput, operator s
 
 // Recheck 复检：待复检 -> 已闭环（合格）或回退待整改（不合格）。
 func (s *RectificationStore) Recheck(id int64, in model.RecheckInput, operator string, auditFn func(tx *sql.Tx) error) (*model.Rectification, error) {
-	newStatus := model.RectStatusClosed
-	if in.RecheckConclusion == model.RecheckFail {
-		newStatus = model.RectStatusClosed
+	newStatus, err := model.RectificationStatusAfterRecheck(in.RecheckConclusion)
+	if err != nil {
+		return nil, err
 	}
 	tx, err := s.db.Begin()
 	if err != nil {
