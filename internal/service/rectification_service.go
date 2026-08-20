@@ -99,8 +99,5 @@ func (svc *RectificationService) Recheck(id int64, in model.RecheckInput, operat
 	if err != nil {
 		return nil, err
 	}
-	if in.RecheckConclusion == model.RecheckFail {
-		_ = svc.recheck.RecordFailAudit(id, operator)
-	}
 	return rect, nil
 }

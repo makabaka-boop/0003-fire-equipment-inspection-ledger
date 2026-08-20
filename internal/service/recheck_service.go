@@ -22,7 +22,7 @@ func (svc *RecheckService) DetermineNextStatus(conclusion string) (string, error
 	case model.RecheckPass:
 		return model.RectStatusClosed, nil
 	case model.RecheckFail:
-		return model.RectStatusPending, nil
+		return model.RectStatusClosed, nil
 	default:
 		return "", model.ErrValidation
 	}
